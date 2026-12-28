@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070708">
 <meta name="description" content="给照片加边框。照片只在你的设备上处理，不会上传。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: https://abacus.jasoncameron.dev">
 <title>PicFrame</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -14,7 +14,8 @@
 <main id="app" class="bare">
   <header><i class="mark" aria-hidden="true"></i><h1>PicFrame<small>© 2026 TField</small></h1><button id="add" aria-label="添加照片">＋</button></header>
   <section id="stage" aria-label="预览">
-    <button id="empty"><b>选照片</b><span>也可以把照片拖进来</span><small>照片只在这台设备上处理，不会上传</small></button>
+    <p id="tag">示例<span>　也可以把照片拖进来</span></p>
+    <button id="empty">＋ 选照片</button>
     <canvas id="view" hidden></canvas>
     <div id="handles"></div>
     <button id="play" hidden>▶ 看动态</button>

@@ -4,6 +4,8 @@ import { bounds, spotFor, checkMargins, poseKey, cameraSizes, BACKS, COLLAGES } 
 import { FONTS, COVER, COVER_LINE, hex, palette, loadBack, fieldsFor, printed } from './draw.js'
 import { prepare, paint, make, QUALITY, motionStage, coverParts, loadArt, sound } from './export.js'
 import { MOTIONS, CHOICES, motionOf, longOf } from './motion.js'
+import { samples } from './sample.js'
+import { visits, meter } from './counter.js'
 
 const $ = id => document.getElementById(id), rgb = (...v) => v.map(x => x / 255), WHITE = [1, 1, 1], BLACK = [0, 0, 0], CREAM = [.96, .92, .84]
 const phone = /iPhone|iPad|Android/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1
@@ -24,6 +26,8 @@ const fresh = () => ({
   note: '', noteFont: 'script', noteInk: 'auto', noteSize: 1, noteSpot: null,
 })
 const shots = []
+// 还没有照片时，先拿示例看样式；这时选好的样子，给放进来的第一张用
+let sample = null
 let current = -1, tab = 'style', wheel = null, ready = null, playing = null, busy = false
 
 // ── 分份：拼图和过片从那一张起往后凑够张数，样子记在最前面那张上
@@ -40,10 +44,12 @@ function groups() {
   return list
 }
 /** 正在看的这一份。 */
-const now = () => { const g = groups().find(g => current >= g.opener && current < g.opener + g.size); return g && { ...g, photo: g.photos[0] } }
+const trying = () => !shots.length
+const now = () => { if (trying()) return sample && { opener: 0, size: sizeOf(sample.look), look: sample.look, photos: Array.from({ length: sizeOf(sample.look) }, (_, i) => sample.photos[i % 4]), number: 1, photo: sample.photos[0] }; const g = groups().find(g => current >= g.opener && current < g.opener + g.size); return g && { ...g, photo: g.photos[0] } }
 const swapLooks = (a, b) => { [a.look, b.look] = [b.look, a.look] }
 /** 后面的照片不够时，往前借还没选样式的。 */
 function fill() {
+  if (trying()) return
   const { opener, size, look } = now()
   let missing = sizeOf(look) - size, i = opener
   const bare = new Set(groups().filter(g => !g.look.style).map(g => g.opener))
@@ -51,6 +57,7 @@ function fill() {
   if (i !== opener) swapLooks(shots[i], shots[opener])
 }
 function choose(style) {
+  if (trying()) { sample.look.style = style; sample.picked = true; return }
   const g = now(), size = sizeOf({ ...g.look, style }), key = size > 1 && g.size > 1 ? g.opener : current
   // 拼图换成单张的样式时，只留给点着的那张，其余的回到各自原来的样子
   if (key !== g.opener) g.look.style = null
@@ -89,20 +96,23 @@ async function add(files) {
       const photo = await openPhoto(file)
       photo.colors = palette(photo.view)
       const small = canvas(...fit(photo.width, photo.height, 160)); small.getContext('2d').drawImage(photo.view, 0, 0, small.width, small.height)
-      // 刚放进来时先看原图，样式由用户自己选
-      shots.push({ photo, look: fresh(), thumb: small.toDataURL('image/jpeg', .8) })
+      // 刚放进来时先看原图，样式由用户自己选；看示例时已经选过的，第一张就用它
+      const look = trying() && sample?.picked ? { ...structuredClone(sample.look), captionEdit: null } : fresh()
+      if (trying() && sample) Object.assign(sample, { look: { ...fresh(), style: 'plain' }, picked: false })
+      shots.push({ photo, look, thumb: small.toDataURL('image/jpeg', .8) })
       if (shots.length === 1 || i === 0) select(shots.length - 1); else strip()
     } catch (e) { console.warn(file.name, e); failed.push(e.message || '打不开') }
   }
   cameras()
   if (failed.length) toast(failed.length === 1 ? failed[0] : `${failed.length} 张打不开：${failed[0]}`)
   else if (files.length > 1) $('toast').hidden = true
-  strip()
+  // 拼图要等后面几张都进来才完整，所以最后再画一遍
+  everything(true)
 }
 // 相机图第一次放进照片时才读，读好了再画上
 let asked = false
 async function cameras() {
-  if (asked || !shots.length) return
+  if (asked) return
   asked = true
   const done = await Promise.allSettled(Object.keys(BACKS).map(loadBack)), bad = done.find(d => d.reason)
   if (bad) { asked = false; toast(bad.reason.message) }
@@ -117,10 +127,12 @@ function remove(i) {
   shots.splice(i, 1); select(Math.min(current, shots.length - 1))
 }
 
+// 没有照片时，这一条放说明和访客数
+const welcome = [el('p', { class: 'safe' }, '照片不上传，只在本机处理')]
 function strip() {
   $('app').classList.toggle('bare', !shots.length)
   const all = groups(), of = i => all.find(g => i >= g.opener && i < g.opener + g.size)
-  $('strip').replaceChildren(...shots.map((s, i) => el('div', { class: 'thumb' + (i === current ? ' on' : '') + (of(i).size > 1 ? ' part' : '') + (of(i).opener < i ? ' next' : ''), style: `background-image:url(${s.thumb})`, role: 'button', tabindex: 0, 'aria-label': `第 ${i + 1} 张`, 'aria-current': i === current, onclick: () => select(i), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(i) } } },
+  if (trying()) $('strip').replaceChildren(...welcome); else $('strip').replaceChildren(...shots.map((s, i) => el('div', { class: 'thumb' + (i === current ? ' on' : '') + (of(i).size > 1 ? ' part' : '') + (of(i).opener < i ? ' next' : ''), style: `background-image:url(${s.thumb})`, role: 'button', tabindex: 0, 'aria-label': `第 ${i + 1} 张`, 'aria-current': i === current, onclick: () => select(i), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(i) } } },
     of(i).opener === i && s.look.style && el('em', {}, STYLES[s.look.style]), el('button', { class: 'bye', 'aria-label': '移走这张', onclick: e => { e.stopPropagation(); remove(i) } }, '✕'))))
   $('strip').children[current]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   $('export').disabled = !shots.some(s => s.look.style)
@@ -131,14 +143,14 @@ let waiting = false
 function refresh() { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; preview() }) }
 
 function place(w, h) {
-  const stage = $('stage'), pad = Math.min(28, stage.clientWidth * .04), k = Math.min((stage.clientWidth - pad * 2) / w, (stage.clientHeight - pad * 2) / h), width = w * k, height = h * k, x = (stage.clientWidth - width) / 2, y = (stage.clientHeight - height) / 2
+  const stage = $('stage'), pad = Math.min(28, stage.clientWidth * .04), low = trying() ? 44 : 0, k = Math.min((stage.clientWidth - pad * 2) / w, (stage.clientHeight - pad * 2 - low) / h), width = w * k, height = h * k, x = (stage.clientWidth - width) / 2, y = (stage.clientHeight - low - height) / 2
   return { k, width, height, x, y }
 }
 function sit(view, p) { view.style.cssText = `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.width}px;height:${p.height}px` }
 
 function preview() {
   const s = now(), old = $('view')
-  $('empty').hidden = !!s; old.hidden = !s; $('play').hidden = !s?.look.style
+  $('empty').hidden = $('tag').hidden = !trying(); old.hidden = !s; $('play').hidden = !s?.look.style
   if (!s) { $('handles').replaceChildren(); return }
   const { photo, look } = s
   try { ready = look.style ? prepare(s.photos, full(look), s.number) : null } catch (e) { toast(e.message); return }
@@ -204,7 +216,7 @@ async function play() {
 let cover = null
 function uncover() { if (!cover) return; cover.canvas.remove(); cover.close(); cover = null }
 function onCover(edit, redraw = false) {
-  const s = now(); edit(s.look)
+  const s = now(); edit(s.look); if (trying()) sample.picked = true
   if (playing) stop()
   const look = full(s.look)
   if (cover) { const { more, cover: u } = coverParts(look, cover.paper); cover.set({ more, u }) }
@@ -217,7 +229,7 @@ function onCover(edit, redraw = false) {
 }
 
 // ── 右边的面板
-function change(edit, redraw = false) { edit(now().look); stop(); refresh(); if (redraw) panel() }
+function change(edit, redraw = false) { edit(now().look); if (trying()) sample.picked = true; stop(); refresh(); if (redraw) panel() }
 
 function tabs() {
   const s = now(), has = !!s?.look.style
@@ -259,9 +271,9 @@ const fonts = (on, pick) => part('字体', el('div', { class: 'fonts' }, Object.
 function panel(top) {
   const s = now(), box = $('panel'), scroll = top ? 0 : box.scrollTop, look = s?.look
   let list = []
-  if (!s) list = [el('p', { class: 'hint' }, '先选照片，再给它挑一个样式。')]
+  if (!s) list = []
   else if (tab === 'style') {
-    const after = shots.slice(s.opener).map(s => s.photo)
+    const after = trying() ? sample.photos : shots.slice(s.opener).map(s => s.photo)
     const card = ([id, name]) => {
       const art = canvas(...fit(s.photo.width, s.photo.height, 10)), b = el('button', { class: look.style === id ? 'on' : '', 'aria-pressed': look.style === id, onclick: () => { stop(); choose(id); refresh(); strip(); tabs(); panel() } }, art, name)
       // 照片不够时先用同一张顶着，看得出拼好的样子
@@ -281,7 +293,7 @@ function panel(top) {
 }
 
 /** 拼图还差几张。 */
-const short = s => { const more = sizeOf(s.look) - s.size; return more > 0 && el('button', { class: 'wide', onclick: () => $('file').click() }, `还差 ${more} 张，加照片`) }
+const short = s => { if (trying()) return false; const more = sizeOf(s.look) - s.size; return more > 0 && el('button', { class: 'wide', onclick: () => $('file').click() }, `还差 ${more} 张，加照片`) }
 
 function useForAll() {
   const { look, opener } = now(), size = sizeOf(look), mine = structuredClone(look)
@@ -399,6 +411,8 @@ document.ondragleave = e => { if (!e.relatedTarget) $('stage').classList.remove(
 document.ondrop = e => { e.preventDefault(); $('stage').classList.remove('over'); add([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || /\.(heic|heif|tiff?)$/i.test(f.name))) }
 new ResizeObserver(() => { stop(); refresh() }).observe($('stage'))
 everything()
+samples().then(photos => { sample = { photos, look: { ...fresh(), style: 'plain' }, picked: false }; if (trying()) { everything(); cameras() } }).catch(e => console.warn(e))
+visits().then(n => { welcome.push(meter(n)); if (trying()) strip() }).catch(e => console.warn('计数器', e.message))
 // 自己检查时用
 export const inside = { shots, now, groups, choose, move, add, make, full, select, get result() { return result }, refresh: everything }
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.picframe = inside

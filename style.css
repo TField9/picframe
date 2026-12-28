@@ -18,15 +18,27 @@ h1 small { margin-left: auto; font-size: 12px; font-weight: 400; letter-spacing:
 #stage { grid-area: stage; background: var(--canvas); position: relative; min-height: 0; overflow: hidden; touch-action: none }
 #stage.over { background: var(--blue) }
 #view { position: absolute }
-#empty { position: absolute; inset: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px }
-#empty b { background: var(--yellow); color: var(--ink); font-size: 20px; padding: 14px 40px; margin-bottom: 8px } #empty span { color: var(--quiet) } #empty small { color: var(--quiet); font-size: 13px }
-@media (hover: none) { #empty span { display: none } }
+#empty { position: absolute; left: 0; bottom: 0; z-index: 1; background: var(--yellow); color: var(--ink); padding: 0 22px; height: 50px; font-size: 17px; font-weight: 700; border: solid var(--ink); border-width: var(--line) var(--line) 0 0 }
+#tag { position: absolute; left: 0; top: 0; z-index: 1; background: var(--ink); color: var(--quiet); font-size: 12px; padding: 3px 12px 5px 10px; pointer-events: none }
+@media (hover: none) { #tag span { display: none } }
 #play { position: absolute; right: 0; bottom: 0; background: var(--blue); padding: 0 18px; height: 44px; font-weight: 700; border: solid var(--ink); border-width: var(--line) 0 0 var(--line) }
 .handle { position: absolute; border: 2px dashed transparent; cursor: move; touch-action: none }
 .handle:hover, .handle.on { border-color: var(--yellow); box-shadow: 0 0 0 1px rgb(0 0 0 / .5) }
 
 #strip { grid-area: strip; display: flex; gap: var(--line); overflow-x: auto; background: var(--well); scrollbar-width: none }
 #strip::-webkit-scrollbar { display: none }
+.bare #strip { align-items: stretch; justify-content: space-between }
+.safe { align-self: center; padding: 0 18px; font-size: 13px; color: var(--quiet); text-wrap: balance }
+/* 访客数：蒙德里安的格子里，一排里程表 */
+.meter { --digit: 84px; display: grid; grid-auto-flow: column; gap: 3px; background: var(--ink); padding-left: var(--line); flex: none; animation: arrive .5s ease-out both }
+.meter > i { width: 36px; background: var(--paper); color: var(--ink); overflow: hidden; display: grid; align-content: center; justify-items: center; position: relative; font-style: normal }
+.meter > i:not([class])::before, .meter .zero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent calc(50% - .5px), rgb(7 7 8 / .16) 0 calc(50% + .5px), transparent 0), linear-gradient(rgb(7 7 8 / .26), transparent 26%, transparent 74%, rgb(7 7 8 / .26)) }
+.meter b { display: block; height: var(--digit); font: 700 32px/var(--digit) Futura, "Avenir Next", "Century Gothic", sans-serif; white-space: pre; transition: transform 1s cubic-bezier(.16, .8, .24, 1) }
+.meter .zero { background: #d3d3cd } .meter .zero b { color: #9b9b95 }
+.meter .red { width: 12px; background: var(--red) } .meter .side { width: 12px; background: linear-gradient(var(--yellow) 62%, var(--ink) 62% calc(62% + 3px), var(--blue) calc(62% + 3px)) }
+.meter span { background: var(--block); display: grid; place-items: center; padding: 0 14px; font-size: 13px; white-space: nowrap }
+@keyframes arrive { from { opacity: 0; transform: translateX(16px) } }
+@media (prefers-reduced-motion: reduce) { .meter, .meter b { animation: none; transition: none } }
 .thumb { flex: none; width: 84px; position: relative; background: var(--block) center / contain no-repeat; background-origin: content-box; padding: 6px }
 .thumb.on { background-color: var(--blue) }
 .thumb.next { margin-left: calc(var(--line) * -1) } .thumb.part { box-shadow: inset 0 -4px var(--yellow) } .thumb.part em { bottom: 4px }
@@ -89,8 +101,8 @@ dialog::backdrop { background: rgb(0 0 0 / .66) }
 
 @media (max-width: 760px) {
   main { --line: 5px; grid-template: 44px minmax(0, 1fr) 60px minmax(210px, 38dvh) 56px / minmax(0, 1fr); grid-template-areas: "head" "stage" "strip" "side" "export" }
-  main.bare { grid-template-rows: 44px minmax(0, 1fr); grid-template-areas: "head" "stage" } .bare aside, .bare #strip, .bare #export { display: none }
+  .safe { padding: 0 10px; font-size: 12px } .meter { --digit: 60px } .meter > i { width: 25px } .meter b { font-size: 23px } .meter .red { width: 8px } .meter span { font-size: 12px; padding: 0 9px }
   header { grid-template-columns: 44px 1fr 64px } aside { grid-template-rows: 42px minmax(0, 1fr) } .thumb { width: 60px; padding: 4px } #panel { padding: 12px }
   .styles { display: flex; overflow-x: auto; scrollbar-width: none } .styles button { flex: 0 0 104px } .styles canvas { height: 76px }
 }
-@media (max-width: 960px) and (max-height: 500px) { main { grid-template: 40px minmax(0, 1fr) 52px / minmax(0, 1fr) 300px } .thumb { width: 52px } }
+@media (max-width: 960px) and (max-height: 500px) { .meter { --digit: 52px } .meter b { font-size: 21px } main { grid-template: 40px minmax(0, 1fr) 52px / minmax(0, 1fr) 300px; grid-template-areas: "head side" "stage side" "strip export" } .thumb { width: 52px } }
