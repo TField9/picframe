@@ -127,12 +127,10 @@ function remove(i) {
   shots.splice(i, 1); select(Math.min(current, shots.length - 1))
 }
 
-// 没有照片时，这一条放说明和访客数
-const welcome = [el('p', { class: 'safe' }, '照片不上传，只在本机处理')]
 function strip() {
   $('app').classList.toggle('bare', !shots.length)
   const all = groups(), of = i => all.find(g => i >= g.opener && i < g.opener + g.size)
-  if (trying()) $('strip').replaceChildren(...welcome); else $('strip').replaceChildren(...shots.map((s, i) => el('div', { class: 'thumb' + (i === current ? ' on' : '') + (of(i).size > 1 ? ' part' : '') + (of(i).opener < i ? ' next' : ''), style: `background-image:url(${s.thumb})`, role: 'button', tabindex: 0, 'aria-label': `第 ${i + 1} 张`, 'aria-current': i === current, onclick: () => select(i), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(i) } } },
+  $('strip').replaceChildren(...shots.map((s, i) => el('div', { class: 'thumb' + (i === current ? ' on' : '') + (of(i).size > 1 ? ' part' : '') + (of(i).opener < i ? ' next' : ''), style: `background-image:url(${s.thumb})`, role: 'button', tabindex: 0, 'aria-label': `第 ${i + 1} 张`, 'aria-current': i === current, onclick: () => select(i), onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(i) } } },
     of(i).opener === i && s.look.style && el('em', {}, STYLES[s.look.style]), el('button', { class: 'bye', 'aria-label': '移走这张', onclick: e => { e.stopPropagation(); remove(i) } }, '✕'))))
   $('strip').children[current]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   $('export').disabled = !shots.some(s => s.look.style)
@@ -150,7 +148,7 @@ function sit(view, p) { view.style.cssText = `position:absolute;left:${p.x}px;to
 
 function preview() {
   const s = now(), old = $('view')
-  $('empty').hidden = $('tag').hidden = !trying(); old.hidden = !s; $('play').hidden = !s?.look.style
+  $('empty').hidden = $('tag').hidden = !trying(); old.hidden = !s; $('play').hidden = $('mute').hidden = !s?.look.style
   if (!s) { $('handles').replaceChildren(); return }
   const { photo, look } = s
   try { ready = look.style ? prepare(s.photos, full(look), s.number) : null } catch (e) { toast(e.message); return }
@@ -184,32 +182,46 @@ function handles(p) {
 }
 
 // ── 动态
-let speaker
+let speaker, soon
 function stop() {
-  uncover()
+  clearTimeout(soon); uncover()
   if (!playing) return
   playing.live = false; playing.source?.stop(); playing.film?.canvas.remove(); playing.film?.close(); playing = null
   $('play').textContent = '▶ 看动态'; refresh()
 }
-async function play() {
+/** 声音的开关。手机静音时声音也会响，所以每次打开网页都先静音，想听再开。 */
+let muted = true
+function mute(on) {
+  muted = on; $('mute').classList.toggle('on', !on); $('mute').querySelector('span').textContent = on ? '静音' : '有声'; $('mute').title = on ? '打开声音' : '静音'; $('mute').setAttribute('aria-label', $('mute').title); $('mute').setAttribute('aria-pressed', !on)
+  // iPhone 要在手指点下的这一刻打开，之后自动播放才出得了声；关掉时让出来，别人的音乐可以接着放
+  if (!on) wake(); else { playing?.source?.stop(); speaker?.suspend(); if (navigator.audioSession) navigator.audioSession.type = 'auto' }
+}
+function wake() { if (navigator.audioSession) navigator.audioSession.type = 'playback'; speaker ??= new AudioContext(); speaker.resume() }
+
+/** 换了相框，自己放一遍。 */
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+function playSoon() {
+  clearTimeout(soon)
+  if (!calm.matches) soon = setTimeout(() => { if (!playing && !cover && !$('sheet').open && now()?.look.style) play(true) }, 180)
+}
+async function play(auto) {
   if (playing) return stop()
-  uncover()
-  const s = now(), turn = playing = { live: true }
-  $('play').textContent = '■ 停'
+  clearTimeout(soon); uncover()
+  const s = now(), turn = playing = { live: true, auto }
+  if (!auto) $('play').textContent = '■ 停'
   try {
     // iPhone 静音时也按媒体声音放
-    if (navigator.audioSession) navigator.audioSession.type = 'playback'
-    speaker ??= new AudioContext(); speaker.resume()
-    const look = full(s.look), { plan } = prepare(s.photos, look, s.number), [track] = await Promise.all([sound(s.photos, look, plan), loadArt(look)])
+    if (!muted) wake()
+    const look = full(s.look), { plan } = prepare(s.photos, look, s.number), [track] = await Promise.all([muted ? null : sound(s.photos, look, plan), loadArt(look)])
     // 先让按钮变过来，再搭画面
     await new Promise(r => setTimeout(r, 30))
     if (!turn.live) return
     const film = turn.film = motionStage(s.photos, look, s.number, 1280), p = place(plan.width, plan.height), { long } = film
     sit(film.canvas, p); film.draw(0); $('view').after(film.canvas); $('handles').replaceChildren()
-    if (track) { turn.source = speaker.createBufferSource(); turn.source.buffer = track; turn.source.connect(speaker.destination); turn.source.start() }
+    if (track && !muted) { turn.source = speaker.createBufferSource(); turn.source.buffer = track; turn.source.connect(speaker.destination); turn.source.start() }
     const start = performance.now(), step = () => { if (!turn.live) return; const t = (performance.now() - start) / 1000; film.draw(Math.min(t, long)); if (t < long + .4) requestAnimationFrame(step); else stop() }
     step()
-  } catch (e) { console.warn(e); toast(e.message); stop() }
+  } catch (e) { console.warn(e); if (turn.live) { toast(e.message); stop() } }
 }
 
 // 撕拉片的封面只在动态里看得到：调它的时候，预览停在揭到一半的那一刻
@@ -275,7 +287,7 @@ function panel(top) {
   else if (tab === 'style') {
     const after = trying() ? sample.photos : shots.slice(s.opener).map(s => s.photo)
     const card = ([id, name]) => {
-      const art = canvas(...fit(s.photo.width, s.photo.height, 10)), b = el('button', { class: look.style === id ? 'on' : '', 'aria-pressed': look.style === id, onclick: () => { stop(); choose(id); refresh(); strip(); tabs(); panel() } }, art, name)
+      const art = canvas(...fit(s.photo.width, s.photo.height, 10)), b = el('button', { class: look.style === id ? 'on' : '', 'aria-pressed': look.style === id, onclick: () => { stop(); choose(id); refresh(); strip(); tabs(); panel(); playSoon() } }, art, name)
       // 照片不够时先用同一张顶着，看得出拼好的样子
       const own = { ...look, style: id, captionOn: false, note: '' }, photos = COLLAGES.includes(id) ? Array.from({ length: sizeOf(own) }, (_, i) => after[i % after.length]) : [s.photo]
       const ready = prepare(photos, full(own), s.number), [w, h] = fit(ready.plan.width, ready.plan.height, 260); art.width = w; art.height = h; paint(art, ready, { room: 260 })
@@ -389,8 +401,11 @@ async function run(list, kind) {
     const { files, silent } = await make(list, kind, (share, i) => { bar.style.setProperty('--done', share * 100 + '%'); say.textContent = list.length > 1 ? `正在做第 ${i + 1} 份，共 ${list.length} 份` : `正在做… ${Math.round(share * 100)}%` }, quality)
     result = files
     const note = silent ? '这个浏览器做不了声音，视频是无声的。' : ''
-    if (phone && navigator.canShare?.({ files })) sheet(head('做好了'), el('p', { class: 'say' }, `点下面的按钮，再选“${files.length > 1 ? '保存项目' : files[0].type.startsWith('video') ? '保存视频' : '保存图像'}”。${note}`), el('button', { class: 'full yellow', onclick: share }, '存到手机'), el('button', { class: 'full quiet', onclick: close }, '关闭'))
-    else { await download(files); sheet(head('做好了'), el('p', { class: 'say' }, (files.length > 1 ? '已打包存到“下载”。' : '已存到“下载”。') + note), el('button', { class: 'full yellow', onclick: close }, '好')) }
+    pour()
+    const shares = phone && navigator.canShare?.({ files })
+    if (!shares) await download(files)
+    if (shares) sheet(head('做好了'), el('p', { class: 'say' }, `点下面的按钮，再选“${files.length > 1 ? '保存项目' : files[0].type.startsWith('video') ? '保存视频' : '保存图像'}”。${note}`), el('button', { class: 'full yellow', onclick: share }, '存到手机'), el('button', { class: 'full quiet', onclick: close }, '关闭'))
+    else sheet(head('做好了'), el('p', { class: 'say' }, (files.length > 1 ? '已打包存到“下载”。' : '已存到“下载”。') + note), el('button', { class: 'full yellow', onclick: close }, '好'))
   } catch (e) { console.warn(e); sheet(head('没做成'), el('p', { class: 'say' }, e.message || '换一张照片试试'), el('button', { class: 'full yellow', onclick: close }, '好')) } finally { busy = false }
 }
 async function share() { try { await navigator.share({ files: result }); close() } catch (e) { if (e.name !== 'AbortError') toast('没存成：' + e.message) } }
@@ -400,11 +415,49 @@ async function download(files) {
   setTimeout(() => URL.revokeObjectURL(url), 120000)
 }
 
+// ── 请我喝杯咖啡：每导出一次，底下的杯子涨一截，第三次倒满、冒热气。
+// 手机扫不了自己屏幕里的码，所以给一个保存
+const FULL = 3, CUP = 'picframe-cup'
+let cup = 0, shown = 0
+try { cup = Math.min(FULL, Math.max(0, Number(localStorage.getItem(CUP)) || 0)) } catch { /* 不让读就从空杯开始 */ }
+/** 又导出了一次。 */
+function pour() {
+  if (cup === FULL) return
+  cup++; try { localStorage.setItem(CUP, cup) } catch { /* 不让存就算了 */ }
+}
+/** 小窗关上、看得见杯子了，咖啡才涨。 */
+function fillCup() {
+  const button = $('tip'), risen = cup > shown; shown = cup
+  button.dataset.cup = cup; button.classList.remove('poured', 'sway'); if (risen) { void button.offsetWidth; button.classList.add('poured') }
+}
+/** 隔一阵自己轻轻晃一下、冒两缕热气。看不见、开着小窗、在看动态时不动。 */
+function sway() {
+  if (document.hidden || $('sheet').open || playing) return
+  const button = $('tip'); button.classList.remove('poured', 'sway'); void button.offsetWidth; button.classList.add('sway')
+}
+setTimeout(() => { sway(); setInterval(sway, 18000) }, 5000)
+
+/** 两张码并排的小窗。能直接打开的给链接，不能的给保存。 */
+const codes = (title, cards, say) => { stop(); sheet(head(title), el('div', { class: 'tips' }, cards.map(([src, name, color, link]) => el('div', { class: 'tip' }, el('b', { class: color }, name), el('div', { class: 'print' }, el('img', { src, alt: name + '的码', width: 300, height: 300 })),
+  link ? el('a', { class: 'quiet', href: link, target: '_blank', rel: 'noopener noreferrer' }, '打开主页') : el('button', { class: 'quiet', onclick: () => keep(src, name) }, '保存图片')))), el('p', { class: 'say hint' }, say), el('button', { class: 'full quiet', onclick: close }, '关闭')) }
+const tip = () => codes('请我喝杯咖啡', [['tip/wechat.png', '微信', 'yellow'], ['tip/alipay.png', '支付宝', 'blue']], phone ? '保存后，在微信或支付宝的扫一扫里从相册选它。' : '用手机上的微信或支付宝扫一扫。')
+const follow = () => codes('关注我', [['follow/xiaohongshu.png', '小红书', 'red', 'https://xhslink.com/m/9awL53pd6wH'], ['follow/douyin.png', '抖音', 'white']], phone ? '抖音保存后从相册扫，或直接搜 TField。' : '用手机上的小红书或抖音扫一扫，或直接搜 TField。')
+async function keep(src, name) {
+  try {
+    const file = new File([await (await fetch(src)).blob()], `PicFrame-${name}.png`, { type: 'image/png' })
+    if (phone && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else await download([file])
+  } catch (e) { if (e.name !== 'AbortError') toast('没存成：' + e.message) }
+}
+$('tip').onclick = tip
+$('me').onclick = follow
+$('sheet').addEventListener('close', fillCup)
+shown = cup; fillCup()
+
 // ── 接上
 function everything(stay) { strip(); tabs(); panel(stay !== true); refresh() }
 $('add').onclick = $('empty').onclick = () => $('file').click()
 $('file').onchange = e => { const list = [...e.target.files]; e.target.value = ''; add(list) }
-$('play').onclick = play; $('export').onclick = ask
+$('play').onclick = () => { if (playing?.auto) stop(); play() }; $('mute').onclick = () => { const was = playing; mute(!muted); if (was && !muted) { stop(); play(was.auto) } }; mute(true); $('export').onclick = ask
 $('sheet').oncancel = e => { if (busy) e.preventDefault() }
 document.ondragover = e => { e.preventDefault(); $('stage').classList.add('over') }
 document.ondragleave = e => { if (!e.relatedTarget) $('stage').classList.remove('over') }
@@ -412,7 +465,7 @@ document.ondrop = e => { e.preventDefault(); $('stage').classList.remove('over')
 new ResizeObserver(() => { stop(); refresh() }).observe($('stage'))
 everything()
 samples().then(photos => { sample = { photos, look: { ...fresh(), style: 'plain' }, picked: false }; if (trying()) { everything(); cameras() } }).catch(e => console.warn(e))
-visits().then(n => { welcome.push(meter(n)); if (trying()) strip() }).catch(e => console.warn('计数器', e.message))
+visits().then(n => $('count').append(meter(n))).catch(e => { $('count').remove(); console.warn('计数器', e.message) })
 // 自己检查时用
 export const inside = { shots, now, groups, choose, move, add, make, full, select, get result() { return result }, refresh: everything }
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.picframe = inside

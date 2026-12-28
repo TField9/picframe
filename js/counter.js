@@ -11,18 +11,16 @@ export async function visits() {
   return value
 }
 
-/** 像老式里程表：每一位是一条数字带，从右往左依次停下。 */
+/** 一行小灰字，数字从右往左依次滚到位。 */
 export function meter(value) {
-  const digits = String(value).padStart(5, '0'), box = document.createElement('div'), first = digits.search(/[1-9]/)
-  box.className = 'meter'; box.setAttribute('role', 'img'); box.setAttribute('aria-label', `${value} 位访客来过`)
+  const digits = String(value), box = document.createElement('p')
+  box.className = 'meter'; box.setAttribute('role', 'img'); box.setAttribute('aria-label', `${value} 位访客`)
   const reels = [...digits].map((d, i) => {
-    const cell = document.createElement('i'), reel = document.createElement('b'), turns = i < first ? 0 : 1 + (digits.length - 1 - i), stop = turns * 10 + Number(d)
-    cell.className = i < first ? 'zero' : ''; reel.textContent = Array.from({ length: stop + 1 }, (_, n) => n % 10).join('\n'); reel.style.transitionDuration = 1 + (digits.length - 1 - i) * .22 + 's'
+    const cell = document.createElement('i'), reel = document.createElement('b'), late = digits.length - 1 - i, stop = 10 + Number(d)
+    reel.textContent = Array.from({ length: stop + 1 }, (_, n) => n % 10).join('\n'); reel.style.transitionDuration = 1 + late * .2 + 's'
     cell.append(reel); return [cell, reel, stop]
   })
-  const words = document.createElement('span'); words.textContent = '位访客来过'
-  const color = name => Object.assign(document.createElement('i'), { className: name })
-  box.append(color('red'), ...reels.map(r => r[0]), color('side'), words)
+  box.append(...reels.map(r => r[0]), ' 位访客')
   const run = () => reels.forEach(([, reel, stop]) => { reel.style.transform = `translateY(calc(var(--digit) * -${stop}))` })
   requestAnimationFrame(() => requestAnimationFrame(run)); setTimeout(run, 120)
   return box
