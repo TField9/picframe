@@ -1,0 +1,96 @@
+:root { --ink: #070708; --canvas: #2A2A2A; --block: #3A3A3A; --well: #1C1C1C; --paper: #F2F2EE; --quiet: #B4B4B4; --red: #C9141B; --yellow: #F7CE0A; --blue: #1B55B8; --line: 6px; color-scheme: dark }
+* { box-sizing: border-box; margin: 0; border-radius: 0; -webkit-tap-highlight-color: transparent }
+[hidden] { display: none !important }
+html, body { height: 100%; background: var(--ink); overflow: hidden }
+body { color: var(--paper); font: 15px/1.4 Futura, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-text-size-adjust: 100% }
+button, input { font: inherit; color: inherit; border: 0; background: none; padding: 0 }
+button { cursor: pointer; touch-action: manipulation }
+button:disabled { cursor: default }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px }
+
+main { height: 100dvh; display: grid; gap: var(--line); padding: calc(var(--line) + env(safe-area-inset-top)) calc(var(--line) + env(safe-area-inset-right)) calc(var(--line) + env(safe-area-inset-bottom)) calc(var(--line) + env(safe-area-inset-left));
+  grid-template: 48px minmax(0, 1fr) 84px / minmax(0, 1fr) 340px; grid-template-areas: "head side" "stage side" "strip export" }
+header { grid-area: head; display: grid; grid-template-columns: 48px 1fr 72px; gap: var(--line) }
+.mark { background: var(--red) }
+h1 { background: var(--paper); color: var(--ink); font-size: 19px; display: flex; align-items: center; padding: 0 16px; letter-spacing: .02em }
+h1 small { margin-left: auto; font-size: 12px; font-weight: 400; letter-spacing: 0; white-space: nowrap; color: #5c5c58 }
+#add { background: var(--yellow); color: var(--ink); font-size: 26px; font-weight: 700 }
+#stage { grid-area: stage; background: var(--canvas); position: relative; min-height: 0; overflow: hidden; touch-action: none }
+#stage.over { background: var(--blue) }
+#view { position: absolute }
+#empty { position: absolute; inset: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px }
+#empty b { background: var(--yellow); color: var(--ink); font-size: 20px; padding: 14px 40px; margin-bottom: 8px } #empty span { color: var(--quiet) } #empty small { color: var(--quiet); font-size: 13px }
+@media (hover: none) { #empty span { display: none } }
+#play { position: absolute; right: 0; bottom: 0; background: var(--blue); padding: 0 18px; height: 44px; font-weight: 700; border: solid var(--ink); border-width: var(--line) 0 0 var(--line) }
+.handle { position: absolute; border: 2px dashed transparent; cursor: move; touch-action: none }
+.handle:hover, .handle.on { border-color: var(--yellow); box-shadow: 0 0 0 1px rgb(0 0 0 / .5) }
+
+#strip { grid-area: strip; display: flex; gap: var(--line); overflow-x: auto; background: var(--well); scrollbar-width: none }
+#strip::-webkit-scrollbar { display: none }
+.thumb { flex: none; width: 84px; position: relative; background: var(--block) center / contain no-repeat; background-origin: content-box; padding: 6px }
+.thumb.on { background-color: var(--blue) }
+.thumb.next { margin-left: calc(var(--line) * -1) } .thumb.part { box-shadow: inset 0 -4px var(--yellow) } .thumb.part em { bottom: 4px }
+.thumb em { position: absolute; left: 0; bottom: 0; background: var(--ink); font: 11px/18px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; padding: 0 6px }
+.thumb .bye { position: absolute; right: 0; top: 0; width: 28px; height: 28px; background: var(--ink); display: none; font-size: 15px }
+.thumb.on .bye { display: block }
+
+aside { grid-area: side; min-height: 0; display: grid; grid-template-rows: 48px minmax(0, 1fr); gap: var(--line) }
+#tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--line) }
+#tabs button { background: var(--block); font-weight: 700 }
+#tabs button[aria-selected=true] { background: var(--blue) }
+#tabs button:disabled { color: #808080 }
+#panel { overflow-y: auto; overscroll-behavior: contain; background: var(--canvas); padding: 14px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: var(--block) transparent }
+#export { grid-area: export; background: var(--red); font-size: 20px; font-weight: 700; letter-spacing: .08em }
+#export:disabled { background: var(--block); color: #8a8a8a }
+
+#panel > * { flex: none }
+.lead { font-size: 13px; color: var(--quiet); margin-bottom: 6px }
+.hint { font-size: 13px; color: var(--quiet) } .under { margin-top: 6px }
+.styles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--line); background: var(--ink); border: var(--line) solid var(--ink) }
+.styles button { background: var(--block); padding: 10px 8px 8px; display: grid; gap: 8px; justify-items: center; font-weight: 700 }
+.styles button.on { background: var(--blue) }
+.styles canvas { width: 100%; height: 92px; object-fit: contain }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; background: var(--ink); border: 4px solid var(--ink) }
+.chips button { background: var(--block); min-height: 40px; padding: 0 12px; flex: 1 0 auto; font-size: 14px }
+.chips button.on { background: var(--blue); font-weight: 700 }
+.chips.even button { flex: 1 1 0; padding: 0 4px } .chips button:disabled { color: #808080 }
+.fonts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--ink); border: 4px solid var(--ink) }
+.fonts button { background: var(--block); height: 52px; display: grid; place-content: center; justify-items: center; gap: 1px; line-height: 1.15 }
+.fonts small { font: 11px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--quiet) } .fonts .on { background: var(--blue) } .fonts .on small { color: var(--paper) }
+.colors { display: flex; flex-wrap: wrap; gap: 5px }
+.colors button { width: 32px; height: 38px; border: 3px solid var(--ink) }
+.colors button.on { box-shadow: 0 0 0 3px var(--yellow) }
+.colors .text { width: auto; padding: 0 10px; background: var(--block); font-size: 14px }
+.colors .more { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red) }
+.wheel { background: var(--well); border: 4px solid var(--ink); padding: 14px; display: grid; gap: 14px; justify-items: center; margin-top: 8px }
+.disc { width: 190px; aspect-ratio: 1; border-radius: 50%; position: relative; touch-action: none; cursor: crosshair; background: radial-gradient(closest-side, #fff, #fff0), conic-gradient(from 90deg, red, yellow, lime, cyan, blue, magenta, red) }
+.disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #000; opacity: var(--dim, 0) }
+.disc i { position: absolute; width: 24px; height: 24px; margin: -12px; border: 3px solid var(--paper); outline: 2px solid var(--ink) }
+.slide { display: grid; grid-template-columns: 44px 1fr 52px; align-items: center; gap: 10px; width: 100%; font-size: 14px } .slide output { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px }
+input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 32px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 6px no-repeat; cursor: pointer }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 28px; background: var(--paper); border: 3px solid var(--ink) }
+input[type=range]::-moz-range-thumb { width: 12px; height: 22px; border-radius: 0; background: var(--paper); border: 3px solid var(--ink) }
+.field { width: 100%; height: 44px; background: var(--well); border: 4px solid var(--ink); padding: 0 10px; font-size: 16px; user-select: text; -webkit-user-select: text }
+.field + .field { margin-top: 6px }
+.field::placeholder { color: #8c8c8c }
+.group { background: var(--ink); display: grid; gap: var(--line); padding: 0 } .group > button { background: var(--block); text-align: left; padding: 0 12px; height: 46px; font-weight: 700; display: flex; align-items: center; justify-content: space-between } .group > button::after { content: "关"; font-weight: 400; color: var(--quiet) } .group > button.on { background: var(--blue) } .group > button.on::after { content: "开"; color: var(--paper) }
+.wide { width: 100%; min-height: 46px; background: var(--block); font-weight: 700; border: 4px solid var(--ink) } .wide:disabled { color: #8a8a8a }
+
+#toast { position: fixed; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--paper); color: var(--ink); border: var(--line) solid var(--ink); padding: 10px 18px; max-width: min(92vw, 460px); z-index: 9 }
+dialog { margin: auto; width: min(430px, calc(100vw - 24px)); border: var(--line) solid var(--ink); background: var(--ink); padding: 0; color: var(--paper) }
+dialog:focus { outline: none }
+dialog::backdrop { background: rgb(0 0 0 / .66) }
+.box { display: grid; gap: var(--line); grid-template-columns: 40px 1fr 1fr }
+.box > * { min-height: 56px; background: var(--block) } .box .title { grid-column: 2 / 4; background: var(--paper); color: var(--ink); font-size: 18px; font-weight: 700; display: flex; align-items: center; padding: 0 16px } .box .mark { background: var(--red) }
+.box .say { grid-column: 1 / 4; padding: 14px 16px; background: var(--canvas); min-height: 0 } .box .half { font-weight: 700 } .box .half.left { grid-column: 1 / 3 } .box .tiers { grid-column: 1 / 4; background: var(--canvas); padding: 10px 16px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px } .tiers small { font-size: 13px; color: var(--quiet) } .tiers button { padding: 6px 4px } .tiers button small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400 } .tiers .on small { color: var(--paper) } .tiers .hint { grid-column: 1 / 3 } .box .full { grid-column: 1 / 4; font-weight: 700; font-size: 17px }
+.box .blue, .box .on { background: var(--blue) } .box .yellow { background: var(--yellow); color: var(--ink) } .box .quiet { background: var(--canvas); color: var(--quiet); min-height: 46px; font-weight: 400; font-size: 15px }
+.box .kind { grid-column: 1 / 4; text-align: left; padding: 10px 16px; display: grid; gap: 2px } .kind b { font-size: 17px } .kind small { font-size: 13px; opacity: .85 } .box .kind:disabled { color: #8a8a8a; background: var(--canvas) }
+.bar { grid-column: 1 / 4; min-height: 14px !important; height: 14px; background: linear-gradient(var(--yellow), var(--yellow)) left / var(--done, 0%) 100% no-repeat var(--well) !important }
+
+@media (max-width: 760px) {
+  main { --line: 5px; grid-template: 44px minmax(0, 1fr) 60px minmax(210px, 38dvh) 56px / minmax(0, 1fr); grid-template-areas: "head" "stage" "strip" "side" "export" }
+  main.bare { grid-template-rows: 44px minmax(0, 1fr); grid-template-areas: "head" "stage" } .bare aside, .bare #strip, .bare #export { display: none }
+  header { grid-template-columns: 44px 1fr 64px } aside { grid-template-rows: 42px minmax(0, 1fr) } .thumb { width: 60px; padding: 4px } #panel { padding: 12px }
+  .styles { display: flex; overflow-x: auto; scrollbar-width: none } .styles button { flex: 0 0 104px } .styles canvas { height: 76px }
+}
+@media (max-width: 960px) and (max-height: 500px) { main { grid-template: 40px minmax(0, 1fr) 52px / minmax(0, 1fr) 300px } .thumb { width: 52px } }
