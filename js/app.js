@@ -441,7 +441,7 @@ setTimeout(() => { sway(); setInterval(sway, 18000) }, 5000)
 const codes = (title, cards, say) => { stop(); sheet(head(title), el('div', { class: 'tips' }, cards.map(([src, name, color, link]) => el('div', { class: 'tip' }, el('b', { class: color }, name), el('div', { class: 'print' }, el('img', { src, alt: name + '的码', width: 300, height: 300 })),
   link ? el('a', { class: 'quiet', href: link, target: '_blank', rel: 'noopener noreferrer' }, '打开主页') : el('button', { class: 'quiet', onclick: () => keep(src, name) }, '保存图片')))), el('p', { class: 'say hint' }, say), el('button', { class: 'full quiet', onclick: close }, '关闭')) }
 const tip = () => codes('请我喝杯咖啡', [['tip/wechat.png', '微信', 'yellow'], ['tip/alipay.png', '支付宝', 'blue']], phone ? '保存后，在微信或支付宝的扫一扫里从相册选它。' : '用手机上的微信或支付宝扫一扫。')
-const follow = () => codes('关注我', [['follow/xiaohongshu.png', '小红书', 'red', 'https://xhslink.com/m/9awL53pd6wH'], ['follow/douyin.png', '抖音', 'white']], phone ? '抖音保存后从相册扫，或直接搜 TField。' : '用手机上的小红书或抖音扫一扫，或直接搜 TField。')
+const follow = () => codes('关注我', [['follow/xiaohongshu.png', '小红书', 'red', 'https://xhslink.com/m/9awL53pd6wH'], ['follow/douyin.png', '抖音', 'white']], phone ? '保存后，在抖音的扫一扫里从相册选它。' : '用手机上的小红书或抖音扫一扫。')
 async function keep(src, name) {
   try {
     const file = new File([await (await fetch(src)).blob()], `PicFrame-${name}.png`, { type: 'image/png' })
@@ -459,9 +459,8 @@ $('add').onclick = $('empty').onclick = () => $('file').click()
 $('file').onchange = e => { const list = [...e.target.files]; e.target.value = ''; add(list) }
 $('play').onclick = () => { if (playing?.auto) stop(); play() }; $('mute').onclick = () => { const was = playing; mute(!muted); if (was && !muted) { stop(); play(was.auto) } }; mute(true); $('export').onclick = ask
 $('sheet').oncancel = e => { if (busy) e.preventDefault() }
-document.ondragover = e => { e.preventDefault(); $('stage').classList.add('over') }
-document.ondragleave = e => { if (!e.relatedTarget) $('stage').classList.remove('over') }
-document.ondrop = e => { e.preventDefault(); $('stage').classList.remove('over'); add([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || /\.(heic|heif|tiff?)$/i.test(f.name))) }
+document.ondragover = e => e.preventDefault()
+document.ondrop = e => { e.preventDefault(); add([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || /\.(heic|heif|tiff?)$/i.test(f.name))) }
 new ResizeObserver(() => { stop(); refresh() }).observe($('stage'))
 everything()
 samples().then(photos => { sample = { photos, look: { ...fresh(), style: 'plain' }, picked: false }; if (trying()) { everything(); cameras() } }).catch(e => console.warn(e))
